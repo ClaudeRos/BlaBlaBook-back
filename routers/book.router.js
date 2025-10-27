@@ -10,4 +10,5 @@ bookRouter.get('/', bookController.getRandomBooks);
 bookRouter.get('/catalog', bookController.getAllBooks);
 bookRouter.get('/book/:id', bookController.getBookById);
 bookRouter.post('/books/:id/cover', upload.single('cover'), bookController.uploadCover);
+bookRouter.delete('/book/:id', bookController.deleteBookById);
 
