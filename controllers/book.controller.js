@@ -1,5 +1,7 @@
 import { Book, Author, Genre } from "../models/index.js";
 import { Sequelize, Op } from "sequelize";
+import fs from 'fs/promises';
+import path from 'path';
 
 export const bookController = {
   async getRandomBooks(req, res) {
@@ -169,21 +171,33 @@ export const bookController = {
   async deleteBookById(req, res) {
     try {
       const { id } = req.params;
-
       if (!id) {
         return res.status(400).json({ message: "L'id est requis." });
       }
-
-      const deletedCount = await Book.destroy({
-        where: { id: id }
-      });
-
-      if (deletedCount === 0) {
+      
+      // Récupérer le livre avant suppression
+      const book = await Book.findByPk(id);
+      if (!book) {
         return res.status(404).json({ message: "Livre non trouvé." });
       }
+      console.log('La route pour delete est bien appelée !')
+      
+      // Supprimer le fichier cover
+      if (book.cover) {
+        // Extraire le chemin du fichier (enlever le /uploads/ du début)
+        const filePath = book.cover.replace('/uploads/', '');
+        try {
+          await fs.unlink(path.join('uploads', filePath));
+        } catch (fileError) {
+          console.warn('Erreur lors de la suppression du fichier:', fileError);
+        }
+      }      
+   
+      // Supprimer le livre
+      await book.destroy();    
         
       return res.status(200).json({
-          message: "Livre supprimé du catalogue avec succès."
+        message: "Livre supprimé du catalogue avec succès."
       });
 
     } catch (error) {
@@ -191,6 +205,149 @@ export const bookController = {
       return res.status(500).json({ 
       error: "Erreur serveur", 
       message: "Le livre n'a pas pu être supprimé." 
+      });
+    }
+  },
+
+  async createBook(req, res) {
+    try {
+      const { title, release_date, synopsis, genre_ids, author_ids } = req.body;
+      
+        // Le fichier uploadé est dans req.file grâce au middleware
+        if (!req.file) {
+            return res.status(400).json({ 
+                message: "La cover est requise." 
+              });
+            }
+          
+          // Validation des champs requis
+          if (!title || !synopsis) {
+            return res.status(400).json({ 
+              message: "Les champs title et synopsis sont requis." 
+            });
+          }
+
+      // Parse les IDs (envoyés en tant que strings depuis FormData)
+      const parsedGenreIds = JSON.parse(genre_ids || '[]');
+      const parsedAuthorIds = JSON.parse(author_ids || '[]');
+
+      if (!parsedAuthorIds || parsedAuthorIds.length === 0) {
+        return res.status(400).json({ 
+          message: "Au moins un auteur est requis." 
+        });
+      }
+
+      if (!parsedGenreIds || parsedGenreIds.length === 0) {
+        return res.status(400).json({ 
+          message: "Au moins un genre est requis." 
+        });
+      }
+
+      // Création du livre avec le chemin relatif de la cover
+      const newBook = await Book.create({
+        title,
+        release_date: release_date || null,
+        cover: `/uploads/books/images/${req.file.filename}`, // Chemin complet
+        synopsis
+      });
+      console.log(newBook);
+
+      // Association des genres et auteurs
+      await newBook.setGenres(parsedGenreIds);
+      await newBook.setAuthors(parsedAuthorIds);
+
+      // Récupération du livre avec ses relations
+      const bookWithRelations = await Book.findByPk(newBook.id, {
+        include: [
+          { association: 'genres' },
+          { association: 'authors' }
+        ]
+      });
+
+      return res.status(201).json({
+        message: "Livre créé avec succès.",
+        book: bookWithRelations
+      });
+
+    } catch (error) {
+      console.error(error);
+      
+      // Supprimer le fichier uploadé en cas d'erreur
+      if (req.file) {
+        const fs = require('fs');
+        fs.unlink(req.file.path, (err) => {
+          if (err) console.error('Erreur suppression fichier:', err);
+        });
+      }
+
+      return res.status(500).json({ 
+        error: "Erreur serveur", 
+        message: "Le livre n'a pas pu être créé." 
+      });
+    }
+  },
+
+  async updateBook(req, res) {
+    try {
+      const { id } = req.params;
+      const { title, synopsis, release_date, genre_ids, author_ids } = req.body;
+      console.log(req.body);
+      
+
+      const book = await Book.findByPk(id);
+      if (!book) {
+        return res.status(404).json({ message: "Livre introuvable" });
+      }
+
+      // Mise à jour des champs fournis uniquement
+      if (title) book.title = title;
+      if (synopsis) book.synopsis = synopsis;
+      if (release_date) book.release_date = release_date;
+
+      // Gestion de la nouvelle cover (optionnelle)
+      if (req.file) {
+        // Supprimer l'ancienne cover si elle existe
+        if (book.cover) {
+          const filePath = book.cover.replace('/uploads/', '');
+          try {
+            await fs.unlink(path.join('uploads', filePath));
+          } catch (err) {
+            console.warn('Erreur suppression ancienne cover:', err);
+          }
+        }
+        book.cover = `/uploads/books/images/${req.file.filename}`;
+      }
+
+      await book.save();
+
+      // Mise à jour des relations (si fournies)
+      if (genre_ids) {
+        const parsedGenreIds = JSON.parse(genre_ids);
+        await book.setGenres(parsedGenreIds);
+      }
+
+      if (author_ids) {
+        const parsedAuthorIds = JSON.parse(author_ids);
+        console.log(author_ids);
+        
+        await book.setAuthors(parsedAuthorIds);
+      }
+
+      // Récupérer le livre mis à jour avec relations
+      const updatedBook = await Book.findByPk(id, {
+        include: ['genres', 'authors']
+      });
+
+      return res.status(200).json({
+        message: "Livre modifié avec succès",
+        book: updatedBook
+      });
+
+    } catch (error) {
+      console.error(error);
+      return res.status(500).json({ 
+        error: "Erreur serveur", 
+        message: "Le livre n'a pas pu être modifié" 
       });
     }
   }

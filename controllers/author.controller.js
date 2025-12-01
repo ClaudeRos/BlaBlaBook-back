@@ -1,10 +1,16 @@
+import { Sequelize } from 'sequelize';
 import { Author } from '../models/index.js';
 
 export const authorController = {
 
    async getAllAuthors(req, res) {
       try {
-         const authors = await Author.findAll({});
+         const authors = await Author.findAll({
+            order: [
+               ['name', 'ASC'],     
+               ['firstname', 'ASC'] 
+            ]
+         });
          res.json(authors);
       } catch (error) {
          res.status(500).json({ error: 'Erreur lors de la récupération des auteurs' });
