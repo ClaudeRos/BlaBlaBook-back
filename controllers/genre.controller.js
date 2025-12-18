@@ -92,7 +92,7 @@ export const genreController = {
 
       return res.status(200).json({
         message: "Genre littéraire modifié avec succès.",
-        author
+        genre
       });
 
     } catch (error) {

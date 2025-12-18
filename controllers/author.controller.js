@@ -35,6 +35,7 @@ export const authorController = {
 
    async createAuthor(req, res) {
       try {
+         console.log(req);
          const { name, firstname, bio } = req.body;
          
          // Validation des champs requis
