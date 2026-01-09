@@ -6,7 +6,13 @@ export const genreController = {
   async getAllGenres(req, res) {
     try {
       const genres = await Genre.findAll({});
-      res.json(genres);
+
+      const totalGenres = await Genre.count();
+
+      res.json({
+        genres,
+        totalGenres,
+    });
     } catch (error) {
       res.status(500).json({ error: 'Cannot get genres' });
     }
