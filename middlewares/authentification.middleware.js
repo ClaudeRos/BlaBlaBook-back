@@ -5,7 +5,7 @@ export function authenticate(req, res, next) {
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return res.status(403).json({
-      error: "You can't have access to this resource, please authentify",
+      error: "Vous n'avez pas accès à cette page, veuillez vous connecter.",
     });
   }
 
@@ -19,7 +19,7 @@ export function authenticate(req, res, next) {
   } catch (err) {
     console.error("JWT error:", err.message);
     return res.status(403).json({
-      error: "Your token is invalid or has expired",
+      error: "Votre token est invalide ou a expiré.",
     });
   }
 }

@@ -21,7 +21,9 @@ User.init(
 
       },
       role: {
-         type: DataTypes.STRING(50),
+         type: DataTypes.ENUM('user', 'admin'),
+         defaultValue: 'user',
+         allowNull: false
       },
       email: {
          type: DataTypes.STRING,

@@ -26,14 +26,16 @@ export const userAuthentificationController = {
         firstname,
         age,
         password: hashedPassword,
-        avatar: req.file ? req.file.path : null
+        avatar: req.file ? req.file.path : null,
+        role: 'user'
       });
 
       // Générer le token
       const token = jwt.sign(
         {
           email: newUser.email,
-          id: newUser.id
+          id: newUser.id,
+          role: newUser.role
         },
         process.env.JWT_SECRET,
         { expiresIn: "7d" }
@@ -41,7 +43,7 @@ export const userAuthentificationController = {
 
       // Renvoyer le token ET l'utilisateur
       res.status(201).json({
-        message: "Compte créé",
+        message: "Compte créé avec succès",
         token,
         user: {
           id: newUser.id,
@@ -49,7 +51,8 @@ export const userAuthentificationController = {
           firstname: newUser.firstname,
           email: newUser.email,
           age: newUser.age,
-          avatar: newUser.avatar
+          avatar: newUser.avatar,
+          role: newUser.role
         }
       });
     } catch (error) {
@@ -67,19 +70,20 @@ export const userAuthentificationController = {
       });
 
       if (!user) {
-        return res.status(404).json({ error: "Utilisateur n'existe pas" });
+        return res.status(404).json({ error: "Cet utilisateur n'existe pas" });
       }
 
       const isPasswordValid = await argon2.verify(user.password, password);
 
       if (!isPasswordValid) {
-        return res.status(403).json({ error: "Password is incorrect" });
+        return res.status(403).json({ error: "Le mot de passe est incorrect" });
       }
 
       const token = jwt.sign(
         {
           email: user.email,
-          id: user.id
+          id: user.id,
+          role: user.role
         },
         process.env.JWT_SECRET,
         { expiresIn: "7d" }
@@ -94,7 +98,8 @@ export const userAuthentificationController = {
           name: user.name,
           firstname: user.firstname,
           email: user.email,
-          age: user.age
+          age: user.age,
+          role: user.role
         }
       });
     } catch (error) {
@@ -107,11 +112,11 @@ export const userAuthentificationController = {
     try {
       const user = await User.findOne({
         where: { id: req.user.id },
-        attributes: ["id", "name", "email", "firstname", "age", "avatar"]
+        attributes: ["id", "name", "email", "firstname", "age", "avatar", "role"]
       });
 
       if (!user) {
-        return res.status(404).json({ error: "Utilisateur n'existe pas" });
+        return res.status(404).json({ error: "Cet utilisateur n'existe pas" });
       }
 
       res.status(200).json(user);

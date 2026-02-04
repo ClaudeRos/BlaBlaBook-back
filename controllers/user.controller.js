@@ -2,13 +2,7 @@ import { Book, Author, Genre, User } from '../models/index.js';
 import Joi from "joi";
 import { createUserSchema } from '../schemas/user.schema.js';
 
-
-
-
-
 export const userController = {
-
-
   async getUsers(req, res) {
     try {
       const users = await User.findAll({
